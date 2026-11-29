@@ -71,6 +71,32 @@ class HandleTest(unittest.TestCase):
         self.assertEqual(notify.handle(FakeHass(), event_msg(new="unavailable"), ["a"]), [])
 
 
+def paused_msg(old="washing", new="paused"):
+    trigger = {"entity_id": notify.PHASE_ENTITY, "from_state": {"state": old},
+               "to_state": {"state": new, "attributes": {"phase_raw": "0x64"}}}
+    return {"type": "event", "event": {"variables": {"trigger": trigger}}}
+
+
+class PausedTest(unittest.TestCase):
+    def test_paused_message_goes_to_each_target(self):
+        hass = FakeHass()
+        self.assertEqual(notify.handle(hass, paused_msg(), ["mobile_app_a", "mobile_app_b"]),
+                         ["mobile_app_a", "mobile_app_b"])
+        self.assertEqual(hass.calls[0]["service_data"]["message"],
+                         "The wash has been paused for 5 minutes. Press Start/Pause to continue.")
+
+    def test_pause_seen_after_an_app_restart_is_sent(self):
+        self.assertEqual(notify.handle(FakeHass(), paused_msg(old="unavailable"), ["a"]), ["a"])
+
+    def test_subscribes_to_cycles_and_to_a_long_pause(self):
+        hass = FakeHass()
+        notify.subscribe(hass)
+        self.assertEqual([c["trigger"] for c in hass.calls], [
+            {"platform": "state", "entity_id": "event.hisense_washer_cycle"},
+            {"platform": "state", "entity_id": "sensor.hisense_washer_phase",
+             "to": "paused", "for": {"minutes": 5}}])
+
+
 class FakeWS:
     """Plays a script: a string is a received frame, an exception is raised."""
 

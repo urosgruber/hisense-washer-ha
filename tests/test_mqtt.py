@@ -63,6 +63,10 @@ class DiscoveryTest(unittest.TestCase):
         quicker = discovery_payloads()["homeassistant/sensor/hisense_washer/quicker/config"]
         self.assertEqual(quicker["options"], ["off", "1", "2"])
 
+    def test_paused_is_a_phase_option(self):
+        phase = discovery_payloads()["homeassistant/sensor/hisense_washer/phase/config"]
+        self.assertIn("paused", phase["options"])
+
     def test_no_secrets_in_payloads(self):
         text = json.dumps(discovery_payloads()).lower()
         for word in ('"token"', '"wid"', '"key"'):

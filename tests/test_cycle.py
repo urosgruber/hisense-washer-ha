@@ -45,6 +45,12 @@ class CycleTrackerTest(unittest.TestCase):
                            make_status("washing"), make_status("done", energy=0.4, water=50))
         self.assertEqual(len(closed), 1)
 
+    def test_pause_keeps_the_cycle_open(self):
+        closed = self.feed(make_status("washing", energy=0.2), make_status("paused", energy=0.26),
+                           make_status("washing", energy=0.27), make_status("done", energy=0.4))
+        self.assertEqual(len(closed), 1)
+        self.assertEqual((closed[0].started, closed[0].confirmed), (60.0, True))
+
     def test_missed_done(self):
         closed = self.feed(make_status("washing", energy=0.30, water=20), make_status("off"))
         self.assertEqual(len(closed), 1)

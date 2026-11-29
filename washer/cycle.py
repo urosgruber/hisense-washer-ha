@@ -40,7 +40,7 @@ class CycleTracker:
             return self._close(now, confirmed=False)
         if phase in RUNNING:
             self.store.save_open_cycle(self.open)
-        return None  # "unknown" changes nothing
+        return None  # "paused" and "unknown" change nothing
 
     def _close(self, now: float, confirmed: bool) -> Cycle:
         """Count the cycle once, even when a crash interrupts this and the

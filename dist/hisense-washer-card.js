@@ -8,7 +8,7 @@
 
 const PHASE_NAMES = {
   off: "Off", idle: "Idle", delayed: "Delay start", prewashing: "Pre-washing", washing: "Washing", rinsing: "Rinsing",
-  spinning: "Spinning", done: "Done", unknown: "Unknown",
+  spinning: "Spinning", paused: "Paused", done: "Done", unknown: "Unknown",
 };
 // The stages of a wash: [phase, label, icon]. Pre-wash shows only when it is on.
 const PRE_WASH = ["prewashing", "Pre-wash", "mdi:water-outline"];
@@ -147,7 +147,8 @@ class HisenseWasherCard extends HTMLElement {
     const last = this._state("event", "cycle");
     const lastAttrs = last && last.attributes && last.attributes.event_type ? last.attributes : null;
 
-    const tone = running ? "active" : phase === "done" ? "done" : "";
+    const paused = phase === "paused";
+    const tone = running ? "active" : paused ? "paused" : phase === "done" ? "done" : "";
     const status = [PHASE_NAMES[phase] || phase];
     const settings = phase !== "off" ? this._settings() : "";
     if (settings) status.push(settings);
@@ -157,6 +158,11 @@ class HisenseWasherCard extends HTMLElement {
     if (running && endIso) {
       main = `<div class="big"><span class="label">Ends at</span>
           <span class="value">${esc(this._time(endIso) || "–")}</span></div>
+        <div class="big right"><span class="label">Time left</span>
+          <span class="value">${minutes !== null ? `${esc(minutes)} min left` : "–"}</span></div>`;
+    } else if (paused) {
+      main = `<div class="big"><span class="label">Washer</span>
+          <span class="value">Paused</span></div>
         <div class="big right"><span class="label">Time left</span>
           <span class="value">${minutes !== null ? `${esc(minutes)} min left` : "–"}</span></div>`;
     } else if (phase === "delayed") {
@@ -208,7 +214,7 @@ class HisenseWasherCard extends HTMLElement {
         ${running || phase === "done" ? `<div class="progress">${progress}</div>` : ""}
         ${options.length ? `<div class="chips">${options.map(([label, icon]) =>
           `<span class="chip"><ha-icon icon="${icon}"></ha-icon>${esc(label)}</span>`).join("")}</div>` : ""}
-        ${running ? `<div class="footer">This wash: ${energy.toFixed(2)} kWh · ${water.toFixed(2)} L</div>` : ""}
+        ${running || paused ? `<div class="footer">This wash: ${energy.toFixed(2)} kWh · ${water.toFixed(2)} L</div>` : ""}
       </ha-card>`;
     for (const id of ["open-device", "open-device-name"]) {
       const el = this.shadowRoot.querySelector(`#${id}`);
@@ -232,6 +238,7 @@ const STYLE = `
   }
   ha-card { padding: 12px; display: flex; flex-direction: column; gap: var(--gap); height: 100%; box-sizing: border-box; }
   ha-card.active { --tone-rgb: var(--wash-rgb); }
+  ha-card.paused { --tone-rgb: var(--rgb-warning-color, 255, 152, 0); }
   ha-card.done { --tone-rgb: var(--done-rgb); }
   .header { display: flex; align-items: center; gap: 4px; height: 40px; }
   #open-device, #open-device-name { cursor: pointer; }

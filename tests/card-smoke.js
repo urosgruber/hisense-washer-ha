@@ -65,6 +65,12 @@ check("idle shows no end time", !html().includes("Ends at"));
 c.hass = hass({ "sensor.phase": "done" }, { energy_kwh: 0.45, water_l: 54.76, confirmed: true });
 check("done renders", html().includes("Done"));
 
+c.hass = hass({ "sensor.phase": "paused", "sensor.minutes_left": "46", "sensor.cycle_water": "6.75",
+  "sensor.program": "Auto" }, { energy_kwh: 0.45, water_l: 54.76, confirmed: true });
+check("paused shows the phase and the minutes left", html().includes("Paused") && html().includes("46 min left"));
+check("paused shows no end time and not the last wash", !html().includes("Ends at") && !html().includes("Last wash"));
+check("paused shows this wash's water", html().includes("6.75 L"));
+
 c.hass = hass({ "sensor.phase": "delayed", "sensor.minutes_left": "240" });
 check("delayed renders", html().includes("Delay start"));
 

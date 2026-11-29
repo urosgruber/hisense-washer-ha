@@ -81,6 +81,15 @@ class StatusFieldsTest(unittest.TestCase):
         s = session_status(b18=0x43, b24=0x11)
         self.assertEqual(s.phase, "prewashing")
 
+    def test_paused(self):
+        # The wash of 2026-11-29: 0x44 became 0x64 and the time left stopped.
+        # The door unlocked later. The low half stays the paused step.
+        s = session_status(b18=0x64, b28=0x39, b31=0x2f)
+        self.assertEqual((s.phase, s.minutes_left, s.door_locked), ("paused", 46, True))
+        self.assertFalse(session_status(b18=0x64, b28=0x19).door_locked)
+        for raw in (0x63, 0x65, 0x68):
+            self.assertEqual(session_status(b18=raw).phase, "paused", hex(raw))
+
     def test_status_from_frame(self):
         result = WASH[0]["result"]
         body = {"id": 901, "status": [{"msgtype": 30, "result": "gAAAAhUAAAA="},

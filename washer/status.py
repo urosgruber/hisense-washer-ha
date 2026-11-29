@@ -15,7 +15,8 @@ from dataclasses import dataclass, field
 
 from .frame import Frame
 
-# Byte 18. The high half is the state: 0 off, 2 ready, 4 running. While
+# Byte 18. The high half is the state: 0 off, 2 ready, 4 running, 6 paused
+# (0x64 is a paused wash; the low half stays the step). While
 # ready, the low half is the program's first step (Spin shows 0x28, a
 # program with pre-wash 0x23), and 0x2C is a delayed start. The running
 # pre-wash 0x43 is inferred from the ready 0x23; no wash has shown it yet.
@@ -74,6 +75,8 @@ def _phase(raw: int, delay_hours: int | None) -> str:
         return "off"
     if state == 0x20:
         return "delayed" if raw == 0x2C or (delay_hours or 0) > 0 else "idle"
+    if state == 0x60:
+        return "paused"
     return RUNNING_STEPS.get(raw, "unknown")
 
 

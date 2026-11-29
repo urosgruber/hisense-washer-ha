@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Send "wash done" to the phones in the app option notify_targets.
+"""Send "wash done" and "wash paused" to the phones in notify_targets.
 
-Watches the "Cycle" event entity (event.hisense_washer_cycle). Each new
-event goes to every notify service in notify_targets. An empty list sends
-nothing: nobody gets a message that nobody chose.
+Watches the "Cycle" event entity (event.hisense_washer_cycle) and the phase
+(sensor.hisense_washer_phase). Each new cycle event, and each pause of
+PAUSE_MINUTES, goes to every notify service in notify_targets. An empty list
+sends nothing: nobody gets a message that nobody chose.
 
 Runs for as long as the app runs; run.sh starts it again if it ends.
 """
@@ -13,6 +14,8 @@ import sys
 from pathlib import Path
 
 EVENT_ENTITY = "event.hisense_washer_cycle"
+PHASE_ENTITY = "sensor.hisense_washer_phase"
+PAUSE_MINUTES = 5  # a shorter pause, for example to add clothes, is quiet
 OPTIONS = Path("/data/options.json")
 TITLE = "Washer"
 URL = "ws://supervisor/core/websocket"
@@ -126,6 +129,10 @@ def handle(hass, msg, targets):
     if msg.get("type") != "event":
         return []
     trigger = (msg.get("event") or {}).get("variables", {}).get("trigger") or {}
+    if trigger.get("entity_id") == PHASE_ENTITY:
+        # Home Assistant checked that the pause lasted PAUSE_MINUTES.
+        return send(hass, TITLE, f"The wash has been paused for {PAUSE_MINUTES} minutes. "
+                                 "Press Start/Pause to continue.", targets, "paused")
     old, new = trigger.get("from_state"), trigger.get("to_state")
     # A new event changes the state (its time). Skip the entity becoming
     # available or unavailable. "unknown" before the first event is fine.
@@ -133,15 +140,30 @@ def handle(hass, msg, targets):
             or new.get("state") in ("unavailable", "unknown"):
         return []
     title, body = build_message(new.get("attributes") or {})
+    return send(hass, title, body, targets, "done")
+
+
+def send(hass, title, body, targets, kind):
+    """Send one message to each target; return the services it went to."""
     sent = []
     for service in targets:
         reply = hass.call({
             "type": "call_service", "domain": "notify", "service": service,
             "service_data": {"title": title, "message": body, "data": {"group": "hisense-washer"}},
         })
-        log(f"done -> {service}: {'sent' if reply.get('success') else reply}")
+        log(f"{kind} -> {service}: {'sent' if reply.get('success') else reply}")
         sent.append(service)
     return sent
+
+
+def subscribe(hass):
+    """Watch the end of a cycle and a long pause."""
+    for trigger in ({"platform": "state", "entity_id": EVENT_ENTITY},
+                    {"platform": "state", "entity_id": PHASE_ENTITY, "to": "paused",
+                     "for": {"minutes": PAUSE_MINUTES}}):
+        reply = hass.call({"type": "subscribe_trigger", "trigger": trigger})
+        if not reply.get("success"):
+            log(f"cannot watch {trigger['entity_id']}: {reply}")
 
 
 def main():
@@ -149,9 +171,8 @@ def main():
     if not targets:
         log("notify_targets is empty: no notifications")
     hass = Hass.connect()
-    hass.call({"type": "subscribe_trigger",
-               "trigger": {"platform": "state", "entity_id": EVENT_ENTITY}})
-    log(f"watching the washer's cycles; targets: {', '.join(targets) or 'none'}")
+    subscribe(hass)
+    log(f"watching the washer's cycles and pauses; targets: {', '.join(targets) or 'none'}")
     while True:
         handle(hass, hass.receive(), targets)
 
