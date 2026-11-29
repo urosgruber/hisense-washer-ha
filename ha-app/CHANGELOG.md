@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.7
+
+- New phase "paused" (raw 0x6x, seen as 0x64 in a real wash). Before, the
+  phase was "unknown". The card shows "Paused" and the time left.
+- A phone message when the wash is paused for 5 minutes. It goes to the
+  same `notify_targets`.
+
 ## 0.3.6
 
 - Fix: after a Home Assistant restart, the phone message for a finished

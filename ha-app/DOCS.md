@@ -162,6 +162,9 @@ The list is empty by default: nobody gets a message until you add a phone.
 If the washer drops off the network just before the end, the message says
 "The wash has probably ended."
 
+The app also sends a message when the wash is paused for 5 minutes. A
+shorter pause, for example to add clothes, sends nothing.
+
 ## Rollback
 
 1. Remove the DNS override for `wash-eu-link.hijuconn.com`.
